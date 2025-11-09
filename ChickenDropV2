@@ -1,0 +1,131 @@
+import sys
+import pygame
+import random
+
+pygame.init()
+
+# --- Setup ---
+width = 800
+height = 600
+black = (0, 0, 0)
+screen = pygame.display.set_mode((width, height))
+pygame.display.set_caption("Chicken Drop Game")
+
+chicken = pygame.image.load("Chicken.jpg")
+powerup_img = pygame.image.load("Egg.png")  # Add Egg.png in same folder
+
+numofchickens = 5
+startX = []
+startY = []
+speed = []
+
+# Initialize chicken positions (half speed)
+for i in range(numofchickens):
+    startX.append(random.randint(0, width - chicken.get_width() + 1))
+    startY.append(-random.randint(chicken.get_height(), chicken.get_height() * 2))
+    speed.append(0.5)  # half the original speed
+
+# Game over / replay setup
+replayscreen = False
+bigfont = pygame.font.SysFont(None, 200)
+playagaintext = bigfont.render("Play Again?", True, (0, 200, 0))
+pax = width / 2 - playagaintext.get_rect().width / 2
+
+smallfont = pygame.font.SysFont(None, 100)
+yestext = smallfont.render("YES", True, (0, 200, 0))
+yesx = width / 4 - yestext.get_rect().width / 2
+notext = smallfont.render("NO", True, (0, 200, 0))
+nox = width - width / 4 - notext.get_rect().width / 2
+
+# --- Power-Up Variables ---
+powerup_visible = True
+powerup_x = random.randint(50, width - 100)
+powerup_y = random.randint(50, height - 100)
+powerup_active = False
+powerup_timer = 0
+
+clock = pygame.time.Clock()
+gameover = False
+
+# --- Game Loop ---
+while not gameover:
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            gameover = True
+
+    # --- Mouse clicking ---
+    if pygame.mouse.get_pressed()[0]:
+        coords = pygame.mouse.get_pos()
+
+        # Check for chicken clicks
+        if not replayscreen:
+            for i in range(numofchickens):
+                if (coords[0] >= startX[i] and coords[0] <= startX[i] + chicken.get_width() and
+                    coords[1] >= startY[i] and coords[1] <= startY[i] + chicken.get_height()):
+                    startX[i] = random.randint(0, width - chicken.get_width() + 1)
+                    startY[i] = -random.randint(chicken.get_height(), chicken.get_height() * 2)
+                    speed[i] = 0.5
+                    break
+
+            # Check if power-up clicked
+            if powerup_visible and (coords[0] >= powerup_x and coords[0] <= powerup_x + powerup_img.get_width() and
+                                    coords[1] >= powerup_y and coords[1] <= powerup_y + powerup_img.get_height()):
+                powerup_active = True
+                powerup_visible = False
+                powerup_timer = pygame.time.get_ticks()
+
+        else:
+            # Replay screen clicks
+            if (coords[0] > yesx and coords[0] < yesx + yestext.get_rect().width and
+                coords[1] > 450 and coords[1] < 450 + yestext.get_rect().height):
+                # YES clicked — reset chickens
+                for i in range(numofchickens):
+                    startX[i] = random.randint(0, width - chicken.get_width() + 1)
+                    startY[i] = -random.randint(chicken.get_height(), chicken.get_height() * 2)
+                    speed[i] = 0.5
+                replayscreen = False
+                powerup_visible = True
+
+            if (coords[0] > nox and coords[0] < nox + notext.get_rect().width and
+                coords[1] > 450 and coords[1] < 450 + notext.get_rect().height):
+                # NO clicked — exit game
+                gameover = True
+
+    # --- Update positions ---
+    if not replayscreen:
+        # Freeze effect for 2 seconds
+        if powerup_active:
+            now = pygame.time.get_ticks()
+            if now - powerup_timer >= 2000:  # 2 seconds passed
+                powerup_active = False
+                powerup_visible = True  # respawn power-up at a new place
+                powerup_x = random.randint(50, width - 100)
+                powerup_y = random.randint(50, height - 100)
+        else:
+            # Normal chicken falling
+            for i in range(numofchickens):
+                startY[i] += speed[i]
+                if startY[i] + chicken.get_height() > height:
+                    replayscreen = True
+                    break
+
+    # --- Drawing ---
+    if not replayscreen:
+        screen.fill(black)
+        for i in range(numofchickens):
+            screen.blit(chicken, (startX[i], startY[i]))
+
+        # Draw power-up if visible
+        if powerup_visible:
+            screen.blit(powerup_img, (powerup_x, powerup_y))
+    else:
+        # Red screen + replay buttons
+        screen.fill((200, 0, 0))
+        screen.blit(playagaintext, (pax, 150))
+        screen.blit(yestext, (yesx, 450))
+        screen.blit(notext, (nox, 450))
+
+    pygame.display.flip()
+    clock.tick(60)
+
+pygame.quit()
